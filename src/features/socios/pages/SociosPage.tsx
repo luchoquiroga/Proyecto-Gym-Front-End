@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Banknote, Pencil, Search, UserMinus, UserPlus, Users } from 'lucide-react';
+import { Banknote, KeyRound, Pencil, Search, UserMinus, UserPlus, Users } from 'lucide-react';
 import { EncabezadoPagina } from '../../../components/ui/EncabezadoPagina';
 import { Paginador } from '../../../components/ui/Paginador';
 import { Encabezado, EncabezadoOrdenable } from '../../../components/ui/EncabezadoOrdenable';
@@ -12,6 +12,7 @@ import { EstadoSocioBadge } from '../components/EstadoSocioBadge';
 import { FormularioSocio } from '../components/FormularioSocio';
 import { AvisoCodigoActivacion } from '../components/AvisoCodigoActivacion';
 import { ConfirmarBaja } from '../components/ConfirmarBaja';
+import { ConfirmarResetAcceso } from '../components/ConfirmarResetAcceso';
 import { FiltroEstado } from '../components/FiltroEstado';
 import { ORDENABLES_SOCIOS } from '../api';
 import { useBuscarSocios, useSocios } from '../hooks';
@@ -36,6 +37,8 @@ export const SociosPage = () => {
   const [socioEnEdicion, setSocioEnEdicion] = useState<Socio | null>(null);
   const [altaReciente, setAltaReciente] = useState<SocioAltaResponse | null>(null);
   const [socioABajar, setSocioABajar] = useState<Socio | null>(null);
+  const [socioAResetear, setSocioAResetear] = useState<Socio | null>(null);
+  const [accesoReseteado, setAccesoReseteado] = useState<SocioAltaResponse | null>(null);
   const [socioACobrar, setSocioACobrar] = useState<Socio | null>(null);
   const [pagoRegistrado, setPagoRegistrado] = useState<PagoResponse | null>(null);
 
@@ -203,6 +206,16 @@ export const SociosPage = () => {
                             Editar
                           </button>
 
+                          <button
+                            onClick={() => setSocioAResetear(socio)}
+                            title="Resetear acceso al portal"
+                            aria-label={`Resetear acceso de ${socio.nombre} ${socio.apellido}`}
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-gym-muted hover:text-amber-400 hover:bg-amber-600/10 transition-colors"
+                          >
+                            <KeyRound className="w-3.5 h-3.5" />
+                            Resetear acceso
+                          </button>
+
                           {/* Dar de baja a quien ya está inactivo no hace nada. */}
                           {socio.estado !== 'INACTIVO' && (
                             <button
@@ -259,6 +272,27 @@ export const SociosPage = () => {
 
       {altaReciente && (
         <AvisoCodigoActivacion alta={altaReciente} onCerrar={() => setAltaReciente(null)} />
+      )}
+
+      {socioAResetear && (
+        <ConfirmarResetAcceso
+          socio={socioAResetear}
+          onCerrar={() => setSocioAResetear(null)}
+          onReseteado={(respuesta) => {
+            // Igual que el alta: el código no se puede volver a consultar.
+            setSocioAResetear(null);
+            setAccesoReseteado(respuesta);
+          }}
+        />
+      )}
+
+      {accesoReseteado && (
+        <AvisoCodigoActivacion
+          alta={accesoReseteado}
+          titulo="Acceso reseteado"
+          mostrarEstadoInicial={false}
+          onCerrar={() => setAccesoReseteado(null)}
+        />
       )}
 
       {socioABajar && <ConfirmarBaja socio={socioABajar} onCerrar={() => setSocioABajar(null)} />}

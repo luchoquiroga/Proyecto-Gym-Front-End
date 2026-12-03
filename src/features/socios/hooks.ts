@@ -7,6 +7,7 @@ import {
   darDeBajaSocio,
   listarSocios,
   obtenerSocio,
+  resetearAccesoSocio,
 } from './api';
 import type { EstadoSocio, SocioRequest } from './types';
 
@@ -81,5 +82,14 @@ export const useDarDeBajaSocio = () => {
   return useMutation({
     mutationFn: darDeBajaSocio,
     onSuccess: () => invalidarSociosYDashboard(queryClient),
+  });
+};
+
+/** Invalida ['socios'] por convención: el reseteo no cambia filas del listado, pero así no queda nada viejo en cache. */
+export const useResetearAccesoSocio = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: resetearAccesoSocio,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['socios'] }),
   });
 };
