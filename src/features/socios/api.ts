@@ -51,6 +51,14 @@ export const actualizarSocio = (id: number, datos: SocioRequest) =>
   api.put<Socio>(`/api/v1/clientes/${id}`, datos).then((r) => r.data);
 
 /**
+ * Resetea el acceso al portal (ADMIN y GERENCIA, sin body): borra la contraseña,
+ * corta todas sus sesiones y emite un código de activación nuevo. Devuelve la
+ * misma forma que el alta, y el código también viaja una sola vez.
+ */
+export const resetearAccesoSocio = (id: number) =>
+  api.post<SocioAltaResponse>(`/api/v1/clientes/${id}/resetear-acceso`).then((r) => r.data);
+
+/**
  * Baja del socio. Nunca borra la fila: no hay ningún DELETE que llamar.
  * Va por QUERY PARAM, no por body, y el backend solo acepta INACTIVO
  * (ACTIVO y MOROSO los determina el sistema a partir de los pagos).

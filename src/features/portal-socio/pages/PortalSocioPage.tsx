@@ -1,4 +1,5 @@
-import { CalendarClock, IdCard, Loader2, LogOut, Tags } from 'lucide-react';
+import { useState } from 'react';
+import { CalendarClock, IdCard, KeyRound, Loader2, LogOut, Tags } from 'lucide-react';
 import { Cargando, ErrorDeCarga } from '../../../components/estado/Estados';
 import { formatearFecha } from '../../../lib/formato';
 import { useSesion } from '../../../auth/sesion';
@@ -7,6 +8,7 @@ import { useSocio } from '../../socios/hooks';
 import { EstadoSocioBadge } from '../../socios/components/EstadoSocioBadge';
 import { DiasRestantes } from '../components/DiasRestantes';
 import { LogoGimnasio } from '../../../components/ui/LogoGimnasio';
+import { CambiarContrasena } from '../../cuenta/components/CambiarContrasena';
 
 /**
  * Portal del socio: su propia ficha, leída de `GET /clientes/{id}`.
@@ -17,6 +19,7 @@ import { LogoGimnasio } from '../../../components/ui/LogoGimnasio';
  */
 export const PortalSocioPage = () => {
   const principal = useSesion((s) => s.principal);
+  const [cambiandoContrasena, setCambiandoContrasena] = useState(false);
   const { salir, saliendo, error: errorAlSalir } = useCerrarSesion();
 
   const idSocio = principal?.tipo === 'socio' ? principal.id : null;
@@ -40,14 +43,23 @@ export const PortalSocioPage = () => {
             </div>
           </div>
 
-          <button
-            onClick={salir}
-            disabled={saliendo}
-            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-gym-dark hover:bg-gym-red-600/20 text-gym-muted hover:text-gym-red-400 border border-gym-border hover:border-gym-red-600/40 transition-colors disabled:opacity-50"
-          >
-            {saliendo ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}
-            {saliendo ? 'Cerrando…' : errorAlSalir ? 'Reintentar' : 'Cerrar sesión'}
-          </button>
+          <div className="flex flex-col sm:flex-row gap-3">
+            <button
+              onClick={() => setCambiandoContrasena(true)}
+              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-gym-dark hover:bg-gym-hover text-gym-muted hover:text-white border border-gym-border transition-colors"
+            >
+              <KeyRound className="w-4 h-4" />
+              Cambiar contraseña
+            </button>
+            <button
+              onClick={salir}
+              disabled={saliendo}
+              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-gym-dark hover:bg-gym-red-600/20 text-gym-muted hover:text-gym-red-400 border border-gym-border hover:border-gym-red-600/40 transition-colors disabled:opacity-50"
+            >
+              {saliendo ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}
+              {saliendo ? 'Cerrando…' : errorAlSalir ? 'Reintentar' : 'Cerrar sesión'}
+            </button>
+          </div>
         </header>
 
         {errorAlSalir && (
@@ -110,6 +122,10 @@ export const PortalSocioPage = () => {
           ) : null}
         </section>
       </div>
+
+      {cambiandoContrasena && (
+        <CambiarContrasena portal="socio" onCerrar={() => setCambiandoContrasena(false)} />
+      )}
     </div>
   );
 };

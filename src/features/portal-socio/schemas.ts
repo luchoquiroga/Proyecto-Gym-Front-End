@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LARGO_MINIMO_CONTRASENA, MENSAJE_MAXIMO_BYTES, cabeEnBcrypt } from '../../lib/contrasena';
 
 /**
  * Validación del login y del registro del socio. Como en el resto de la web, es
@@ -19,10 +20,6 @@ const email = z
 // Fase 9 puede tener una contraseña corta y tiene que poder seguir entrando.
 const contrasenaLogin = z.string().min(1, 'La contraseña es obligatoria');
 
-const LARGO_MINIMO_CONTRASENA = 8;
-/** BCrypt solo usa los primeros 72 bytes: el backend rechaza una más larga. */
-const LARGO_MAXIMO_CONTRASENA = 72;
-
 /** Espejo del `@Size(min = 8, max = 72)` de `ClienteRegistroRequest`. */
 const contrasenaNueva = z
   .string()
@@ -31,10 +28,7 @@ const contrasenaNueva = z
     LARGO_MINIMO_CONTRASENA,
     `La contraseña debe tener al menos ${LARGO_MINIMO_CONTRASENA} caracteres`,
   )
-  .max(
-    LARGO_MAXIMO_CONTRASENA,
-    `La contraseña no puede superar los ${LARGO_MAXIMO_CONTRASENA} caracteres`,
-  );
+  .refine(cabeEnBcrypt, MENSAJE_MAXIMO_BYTES);
 
 export const loginSocioSchema = z.object({ email, contrasena: contrasenaLogin });
 

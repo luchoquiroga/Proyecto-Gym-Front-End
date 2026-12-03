@@ -21,6 +21,9 @@ interface EstadoNavegacion {
   from?: { pathname: string };
   /** Lo deja el registro recién completado, para no hacer tipear el email de nuevo. */
   emailRegistrado?: string;
+  /** Los deja `CambiarContrasena` al cerrar todas las sesiones. */
+  aviso?: string;
+  email?: string;
 }
 
 /**
@@ -43,7 +46,7 @@ export const LoginSocioPage = () => {
     formState: { errors },
   } = useForm<LoginSocioFormulario>({
     resolver: zodResolver(loginSocioSchema),
-    defaultValues: { email: estado.emailRegistrado ?? '', contrasena: '' },
+    defaultValues: { email: estado.emailRegistrado ?? estado.email ?? '', contrasena: '' },
   });
 
   const ingresar = handleSubmit(async (valores) => {
@@ -87,6 +90,13 @@ export const LoginSocioPage = () => {
     >
       <AvisoSesionCerrada portal="socio" />
 
+      {estado.aviso && !mensajeServidor && (
+        <div className="mb-6 p-4 rounded-xl bg-emerald-950/30 border border-emerald-700/50 flex items-start gap-3 animate-fade-in">
+          <CircleCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+          <p className="text-sm text-emerald-200/90 leading-snug">{estado.aviso}</p>
+        </div>
+      )}
+
       {estado.emailRegistrado && !mensajeServidor && (
         <div className="mb-6 p-4 rounded-xl bg-emerald-950/30 border border-emerald-700/50 flex items-start gap-3 animate-fade-in">
           <CircleCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
@@ -108,7 +118,7 @@ export const LoginSocioPage = () => {
           etiqueta="Email"
           type="email"
           autoComplete="email"
-          autoFocus={!estado.emailRegistrado}
+          autoFocus={!estado.emailRegistrado && !estado.email}
           disabled={ingreso.isPending}
           error={errors.email?.message}
           {...register('email')}
@@ -117,7 +127,7 @@ export const LoginSocioPage = () => {
           etiqueta="Contraseña"
           type="password"
           autoComplete="current-password"
-          autoFocus={Boolean(estado.emailRegistrado)}
+          autoFocus={Boolean(estado.emailRegistrado ?? estado.email)}
           disabled={ingreso.isPending}
           error={errors.contrasena?.message}
           {...register('contrasena')}

@@ -6,17 +6,25 @@ import type { SocioAltaResponse } from '../types';
 interface AvisoCodigoActivacionProps {
   alta: SocioAltaResponse;
   onCerrar: () => void;
+  titulo?: string;
+  /** Solo el alta deja al socio inactivo; en un reseteo conserva el estado que tenía. */
+  mostrarEstadoInicial?: boolean;
 }
 
 /**
- * El código de activación viaja UNA sola vez, en la respuesta del alta: no hay
- * ningún endpoint para volver a consultarlo ni para reenviarlo. Si se pierde,
- * el socio no puede crearse la cuenta del portal.
+ * El código de activación viaja UNA sola vez, en la respuesta del alta o del
+ * reseteo de acceso: no hay ningún endpoint para volver a consultarlo ni para
+ * reenviarlo. Si se pierde, la única salida es otro reseteo, que genera uno nuevo.
  *
  * Por eso esto no es un "listo, creado" que se va solo: es una pantalla que hay
  * que cerrar a mano, con el código copiable.
  */
-export const AvisoCodigoActivacion = ({ alta, onCerrar }: AvisoCodigoActivacionProps) => {
+export const AvisoCodigoActivacion = ({
+  alta,
+  onCerrar,
+  titulo = 'Socio registrado',
+  mostrarEstadoInicial = true,
+}: AvisoCodigoActivacionProps) => {
   const [copiado, setCopiado] = useState(false);
 
   const copiar = async () => {
@@ -35,7 +43,7 @@ export const AvisoCodigoActivacion = ({ alta, onCerrar }: AvisoCodigoActivacionP
   return (
     <Modal
       onCerrar={onCerrar}
-      titulo="Socio registrado"
+      titulo={titulo}
       descripcion={`${alta.nombre} ${alta.apellido} — documento ${alta.documento}`}
     >
       <div className="space-y-5">
@@ -84,10 +92,12 @@ export const AvisoCodigoActivacion = ({ alta, onCerrar }: AvisoCodigoActivacionP
           </p>
         )}
 
-        <p className="text-xs text-gym-muted leading-relaxed">
-          Queda <strong className="text-white">inactivo</strong> hasta su primer pago: el estado lo
-          determina el cobro, no se pone a mano.
-        </p>
+        {mostrarEstadoInicial && (
+          <p className="text-xs text-gym-muted leading-relaxed">
+            Queda <strong className="text-white">inactivo</strong> hasta su primer pago: el estado lo
+            determina el cobro, no se pone a mano.
+          </p>
+        )}
 
         <div className="flex justify-end pt-1">
           <button
