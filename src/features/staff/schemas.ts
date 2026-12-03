@@ -1,20 +1,18 @@
 import { z } from 'zod';
+import { LARGO_MINIMO_CONTRASENA, MENSAJE_MAXIMO_BYTES, cabeEnBcrypt } from '../../lib/contrasena';
 
 /**
  * Espejo de `UsuarioRequest` y `ResetContrasenaRequest` del backend. Comodidad:
  * el que decide es el 400.
  */
 
-const LARGO_MINIMO_CONTRASENA = 8;
-/** BCrypt solo usa los primeros 72 bytes: el backend rechaza una más larga. */
-const LARGO_MAXIMO_CONTRASENA = 72;
 const LARGO_MAXIMO_NOMBRE = 100;
 
 const contrasenaNueva = z
   .string()
   .min(1, 'La contraseña es obligatoria')
   .min(LARGO_MINIMO_CONTRASENA, `La contraseña debe tener al menos ${LARGO_MINIMO_CONTRASENA} caracteres`)
-  .max(LARGO_MAXIMO_CONTRASENA, `La contraseña no puede superar los ${LARGO_MAXIMO_CONTRASENA} caracteres`);
+  .refine(cabeEnBcrypt, MENSAJE_MAXIMO_BYTES);
 
 export const cuentaSchema = z
   .object({

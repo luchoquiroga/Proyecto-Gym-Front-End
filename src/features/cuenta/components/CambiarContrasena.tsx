@@ -10,6 +10,7 @@ import { logoutDeTodo } from '../../../auth/api';
 import { avisarCierreDeSesion } from '../../../auth/sincronizacion';
 import { useSesion } from '../../../auth/sesion';
 import { RUTAS_LOGIN } from '../../../auth/rutas';
+import type { TipoPortal } from '../../../auth/types';
 import { useCambiarContrasena } from '../hooks';
 import { cambioContrasenaSchema, type CambioContrasenaFormulario } from '../schemas';
 
@@ -19,23 +20,33 @@ const CAMPOS = ['contrasenaActual', 'nuevaContrasena'] as const;
 /** Lo que le deja al login para que no parezca que la sesión se cayó sola. */
 export interface AvisoDeLogin {
   aviso: string;
-  nombre: string;
+  /** Prefill del login de staff (se entra con nombre de usuario). */
+  nombre?: string;
+  /** Prefill del login de socio (se entra con email). */
+  email?: string;
 }
 
 /**
- * Cambiar la propia contraseña. ADMIN y GERENCIA.
+ * Cambiar la propia contraseña. Staff (ADMIN y GERENCIA) o socio, según `portal`:
+ * cambia el endpoint, el login al que vuelve y qué se le precarga.
  *
  * Al cambiarla, el backend corta todas las sesiones de la cuenta en el acto: el
- * access token actual ya no sirve y el refresh tampoco (V12 del backend). En vez
+ * access token actual ya no sirve y el refresh tampoco (backend V12 para staff, V13 para socios). En vez
  * de esperar a que el próximo request dé 401 y el interceptor te saque con un
  * aviso genérico, se cierra la sesión acá y se manda al login con un aviso claro.
  */
-export const CambiarContrasena = ({ onCerrar }: { onCerrar: () => void }) => {
+export const CambiarContrasena = ({
+  onCerrar,
+  portal = 'staff',
+}: {
+  onCerrar: () => void;
+  portal?: TipoPortal;
+}) => {
   const [mensajeServidor, setMensajeServidor] = useState<string | null>(null);
   const principal = useSesion((s) => s.principal);
   const cerrarSesion = useSesion((s) => s.cerrarSesion);
   const navigate = useNavigate();
-  const cambio = useCambiarContrasena();
+  const cambio = useCambiarContrasena(portal);
 
   const {
     register,
@@ -49,8 +60,9 @@ export const CambiarContrasena = ({ onCerrar }: { onCerrar: () => void }) => {
 
   const guardar = handleSubmit(async ({ contrasenaActual, nuevaContrasena }) => {
     setMensajeServidor(null);
+    let respuesta: Awaited<ReturnType<typeof cambio.mutateAsync>>;
     try {
-      await cambio.mutateAsync({ contrasenaActual, nuevaContrasena });
+      respuesta = await cambio.mutateAsync({ contrasenaActual, nuevaContrasena });
     } catch (error) {
       // "La contraseña actual no es correcta" y "tiene que ser distinta" son
       // 400 solo con `mensaje`: van arriba, tal cual.
@@ -64,11 +76,14 @@ export const CambiarContrasena = ({ onCerrar }: { onCerrar: () => void }) => {
     await logoutDeTodo().catch(() => undefined);
     const estado: AvisoDeLogin = {
       aviso: 'Tu contraseña se cambió y se cerraron todas tus sesiones. Ingresá con la nueva.',
-      nombre: principal?.nombre ?? '',
+      // El socio entra con email: lo trae la respuesta, el principal no lo guarda.
+      ...(portal === 'socio'
+        ? { email: 'email' in respuesta ? (respuesta.email ?? '') : '' }
+        : { nombre: principal?.nombre ?? '' }),
     };
     // Primero navegar y después cerrar la sesión: si fuera al revés, el guard
     // de la ruta mandaría al login sin el aviso.
-    navigate(RUTAS_LOGIN.staff, { replace: true, state: estado });
+    navigate(RUTAS_LOGIN[portal], { replace: true, state: estado });
     cerrarSesion();
     avisarCierreDeSesion();
   });

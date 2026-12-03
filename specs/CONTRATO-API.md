@@ -160,6 +160,8 @@ autenticado.
 | PUT | `/clientes/{id}` | ADMIN, GERENCIA | cuerpo `ClienteRequest`, pero **solo aplica `nombre`, `apellido`, `telefono` y `documento`**: `email` y `contrasena` los ignora (verificado en `ClienteServiceImpl.actualizar`, 19/09) |
 | PATCH | `/clientes/{id}/estado?nuevoEstado=INACTIVO` | ADMIN, GERENCIA | **query param, no body**, y solo acepta `INACTIVO` |
 | POST | `/clientes/registro` | público | el socio reclama su ficha con `{codigoActivacion, email, contrasena}` |
+| PUT | `/clientes/cambiar-contrasena` | **solo CLIENTE**, la propia | desde el 03/12. `{contrasenaActual, nuevaContrasena}` → 200 `ClienteResponse`. La identidad sale del token. Un token de staff → 403 |
+| POST | `/clientes/{id}/resetear-acceso` | ADMIN, GERENCIA | desde el 03/12. Sin body → 200 **`ClienteAltaResponse`, con un `codigoActivacion` nuevo**. Id inexistente → 404 |
 
 ```jsonc
 // ClienteRequest (POST y PUT)
@@ -211,10 +213,29 @@ Cosas que hay que saber sí o sí para las pantallas de socios:
 - **`/clientes/buscar` con el nombre vacío → 400** ("Escribí al menos una letra
   del nombre para buscar."), desde el 25/09. Antes traía a todos los socios sin
   paginar. El front solo busca con texto, así que no lo dispara.
-- **`codigoActivacion` aparece una sola vez, en la respuesta del alta.** Es lo
-  que el staff le entrega en mano al socio para que después se registre y entre
-  al portal. La pantalla de alta **tiene que mostrarlo bien visible**: si se
-  pierde esa respuesta, no hay otro endpoint que lo devuelva.
+- **`codigoActivacion` aparece una sola vez, en la respuesta del alta o del
+  reset de acceso.** Es lo que el staff le entrega en mano al socio para que
+  después se registre y entre al portal. Las dos pantallas **tienen que
+  mostrarlo bien visible**: ningún endpoint lo vuelve a devolver. Si se pierde,
+  la salida es otro reset, que genera un código nuevo.
+- **Cambio de contraseña del socio** (`PUT /clientes/cambiar-contrasena`, desde
+  el 03/12, backend V13): la actual equivocada o una nueva igual a la actual
+  son **400 con `mensaje`** (no 401: la sesión es válida). Al cambiarla, el
+  backend **corta en el acto todas las sesiones del socio**: el access token
+  actual da 401 y la cookie de refresh ya no renueva. El portal cierra la sesión
+  y manda al login con un aviso, igual que el staff.
+- **Reset de acceso** (`POST /clientes/{id}/resetear-acceso`, desde el 03/12):
+  borra la contraseña del socio, corta sus sesiones en todos los dispositivos y
+  genera un `codigoActivacion` nuevo. El socio vuelve a pasar por
+  `/socio/registro`, y ahí puede corregir el email si se había equivocado. Sirve
+  para "me olvidé la contraseña" y para una cuenta comprometida.
+- **Las sesiones del socio se cortan en el acto** desde el 03/12, como las del
+  staff desde el 23/11: el backend valida cada access token de socio contra la
+  base. Un socio reseteado da 401 en su próximo request.
+- **Las contraseñas nuevas se limitan a 72 bytes UTF-8**, no a 72 caracteres
+  (desde el 03/12): una `ñ` o una vocal con tilde ocupan 2. Más largo → 400
+  "La contraseña no puede superar los 72 bytes". Vale para el registro, el
+  cambio propio y, en staff, el alta, el reset y el cambio propio.
 - **`fechaVencimiento` y `planVigente` vienen calculados del último pago válido
   y pueden ser `null`** (socio que nunca pagó, o cuyo único pago fue anulado).
   El front nunca los calcula ni los persiste.
@@ -222,7 +243,9 @@ Cosas que hay que saber sí o sí para las pantallas de socios:
   pago válido y `MOROSO` lo calcula el vencimiento: no se pueden fijar a mano.
   La única baja es `PATCH .../estado?nuevoEstado=INACTIVO`.
 - **Ningún endpoint edita el email de un socio.** Es su identidad de login y hoy
-  nadie lo cambia. Gap conocido, no lo inventes en el front.
+  nadie lo cambia. Gap conocido, no lo inventes en el front. La única forma de
+  corregirlo (desde el 03/12) es un reset de acceso: el socio se vuelve a
+  registrar con el código nuevo y el email correcto.
 
 ### Pagos — `/pagos`
 
@@ -334,7 +357,7 @@ plan. Validación: nombre obligatorio, `precio` y `duracion` mayores a cero.
 `UsuarioResponse`: `{ "id": 1, "nombre": "admin", "rol": "ADMIN", "activo": true }`.
 
 Desde el 25/09: las contraseñas (alta, reset y cambio propio) van de **8 a 72
-caracteres**, el nombre de usuario hasta 100, y **el nombre se guarda sin
+caracteres** (desde el 03/12, además, hasta 72 **bytes** UTF-8: ver socios), el nombre de usuario hasta 100, y **el nombre se guarda sin
 espacios alrededor** (`"juan "` y `"juan"` no pueden ser dos cuentas).
 
 **Alta con nombre repetido → 400, no 409**, con dos mensajes: "ya existe" si
@@ -416,11 +439,14 @@ servicios se lo pasan tal cual al repositorio (verificado el 23/09). Dos cosas:
   `clientes`. En pagos, `fechaPago`, `fechaVencimiento` y `montoAbonado`.
 - Sin `sort`, el orden es el de la base (en la práctica, por id), que no está
   garantizado.
-- **Un campo inexistente responde 400** "No se puede ordenar por '<campo>'"
-  (B7, `1b53fa2`; antes era 500). Igual el front solo manda campos de una
-  lista cerrada por listado (`ORDENABLES_*` en el `api.ts` de cada feature),
-  nunca algo que venga de un input o de la URL: el backend no tiene lista
-  blanca, así que `sort` podría ordenar por cualquier campo interno.
+- **Desde el 03/12 el backend tiene lista blanca**: un campo fuera de ella
+  responde 400 "No se puede ordenar por '<campo>'" (antes solo los
+  inexistentes, B7). Permitidos: socios `id`, `nombre`, `apellido`,
+  `documento`, `telefono`, `email`, `estado`, `ordenEstado`; pagos `id`,
+  `fechaPago`, `fechaVencimiento`, `montoAbonado`, `anulado`,
+  `cliente.apellido`, `cliente.nombre`; staff `id`, `nombre`, `rol`, `activo`.
+  Los `ORDENABLES_*` del front están todos adentro. Si se agrega una columna
+  ordenable, primero tiene que estar en `OrdenamientoPermitido` del backend.
 - Las propiedades anidadas funcionan (`sort=cliente.apellido,asc` en pagos), y
   el orden de texto no distingue mayúsculas.
 - `/clientes/buscar` **no** acepta `sort`: es una lista plana.
@@ -437,8 +463,10 @@ necesita, no se agrega un `fetch`: se abre la discusión en el repo del backend.
 - No hay `GET /planes/{id}` ni `/planes/buscar`.
 - Un socio **no puede leer ningún pago**, ni los propios: `/pagos/**` es de
   ADMIN por regla de ruta. El portal del socio no muestra comprobantes.
-- Un socio **no edita nada**, ni sus datos de contacto ni su email.
-- No hay endpoint para reenviar o reimprimir un `codigoActivacion`.
+- Un socio **no edita nada**, ni sus datos de contacto ni su email. Lo único
+  que cambia es su propia contraseña (desde el 03/12).
+- No hay endpoint para reenviar o reimprimir un `codigoActivacion`: el reset
+  de acceso genera uno **nuevo** e invalida la contraseña, no recupera el viejo.
 
 ## 5. Lo que hay que tener en cuenta al desplegar
 

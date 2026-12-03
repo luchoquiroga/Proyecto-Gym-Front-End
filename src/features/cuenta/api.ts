@@ -1,5 +1,6 @@
 import api from '../../api/axios';
 import type { UsuarioResponse } from '../../auth/types';
+import type { Socio } from '../socios/types';
 import type { CambioContrasenaRequest } from './types';
 
 /**
@@ -13,3 +14,10 @@ import type { CambioContrasenaRequest } from './types';
  */
 export const cambiarContrasenaPropia = (datos: CambioContrasenaRequest) =>
   api.put<UsuarioResponse>('/api/v1/usuarios/cambiar-contrasena', datos).then((r) => r.data);
+
+/**
+ * Lo mismo para el socio logueado (rol CLIENTE). Mismo cuerpo, mismos 400, y
+ * también revoca todas sus sesiones (access token y cookie de refresh).
+ */
+export const cambiarContrasenaSocio = (datos: CambioContrasenaRequest) =>
+  api.put<Socio>('/api/v1/clientes/cambiar-contrasena', datos).then((r) => r.data);
