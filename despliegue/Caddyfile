@@ -1,0 +1,40 @@
+{
+	# shortcut: certificados de la CA propia de Caddy, porque los .test no existen en internet.
+	# En la VPS con dominios reales se borra esta línea y Caddy usa Let's Encrypt solo.
+	local_certs
+}
+
+# Lo mismo para cada gimnasio; el argumento es el nombre de su backend.
+(gimnasio) {
+	encode zstd gzip
+
+	# Los mismos encabezados que tenía vercel.json, más HSTS (Vercel lo ponía solo).
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		X-Frame-Options "DENY"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy {args[0]}:8080
+	}
+
+	# La web es una SPA: cualquier ruta que no sea un archivo devuelve index.html.
+	handle {
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+gym-a.test {
+	import gimnasio backend-gym-a
+}
+
+gym-b.test {
+	import gimnasio backend-gym-b
+}

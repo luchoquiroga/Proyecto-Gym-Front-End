@@ -1,6 +1,9 @@
 #!/bin/sh
 # Uso: ./generar-env.sh <gym> [origen-web]
-#   ./generar-env.sh gym-a https://gym-a.test
+#   ./generar-env.sh gym-a https://gym-a.example.com
+# En la VM, donde se entra por el puerto 8443, el origen lleva el puerto:
+#   ./generar-env.sh gym-a https://gym-a.test:8443
+# (sin el puerto exacto el backend rechaza los POST del navegador con 403 por CORS).
 # Crea gyms/<gym>/postgres.env y backend.env con contraseñas al azar.
 # Cada gimnasio tiene las suyas: si dos comparten JWT_SECRET, una sesión de uno vale en el otro.
 set -eu
@@ -38,8 +41,8 @@ DB_MIGRATION_PASSWORD=$owner
 JWT_SECRET=$(clave)
 ADMIN_INITIAL_PASSWORD=$admin
 CORS_ALLOWED_ORIGINS=$origen
-# 0 mientras se entra directo al puerto; con Caddy delante pasa a 1.
-RATE_LIMIT_TRUSTED_PROXIES=0
+# Caddy es el único proxy delante: el rate limit toma la IP real de X-Forwarded-For.
+RATE_LIMIT_TRUSTED_PROXIES=1
 EOF
 
 echo "Listo: $dir"

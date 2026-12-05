@@ -1,6 +1,6 @@
 # Prueba de despliegue en una VPS: un backend y un Postgres por gimnasio.
 # Todos los backends usan la misma imagen; lo que cambia es su archivo .env.
-# Cada gimnasio tiene su propia red: el backend de gym-a no ve el Postgres de gym-b.
+# Cada Postgres está solo en la red de su gimnasio: el backend de gym-a no ve el de gym-b.
 # Los .env se crean con ./generar-env.sh <gym> (ver README.md).
 name: gimnasios
 
@@ -28,6 +28,22 @@ x-postgres: &postgres
   logging: *logs
 
 services:
+  # La única puerta de entrada: HTTPS, la web y /api reenviado al backend de cada dominio.
+  caddy:
+    image: gym-web:prueba
+    build:
+      context: ..
+      dockerfile: despliegue/web/Dockerfile
+    restart: unless-stopped
+    mem_limit: 128m
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-datos:/data # certificados: si se pierden, Caddy los vuelve a pedir
+    depends_on: [backend-gym-a, backend-gym-b]
+    networks: [web]
+    logging: *logs
+
   postgres-gym-a:
     <<: *postgres
     env_file: gyms/gym-a/postgres.env
@@ -42,7 +58,7 @@ services:
     depends_on:
       postgres-gym-a: { condition: service_healthy }
     ports: ["127.0.0.1:8081:8080"] # para probar sin Caddy; después se saca
-    networks: [gym-a]
+    networks: [gym-a, web]
 
   postgres-gym-b:
     <<: *postgres
@@ -58,12 +74,16 @@ services:
     depends_on:
       postgres-gym-b: { condition: service_healthy }
     ports: ["127.0.0.1:8082:8080"]
-    networks: [gym-b]
+    networks: [gym-b, web]
 
 volumes:
   datos-gym-a:
   datos-gym-b:
+  caddy-datos:
 
+# web: Caddy y los backends. gym-a / gym-b: cada backend con su Postgres.
+# Caddy no está en las redes de los gyms, así que no llega a ningún Postgres.
 networks:
+  web:
   gym-a:
   gym-b:
