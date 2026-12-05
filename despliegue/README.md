@@ -38,8 +38,32 @@ el viejo hasta que se recrea.
 - [x] Por el navegador: web por HTTPS, login sin CORS, recargar mantiene la sesión
       (`/refresh` → 200 con la cookie), sin errores de CSP. Los dos gyms a la vez.
 - [x] RAM en reposo: ~320 MB por gym. Disco: 5,8 GB de 30.
+- [x] `backup.sh` + `probar-restauracion.sh gym-a`: el backup cifrado se restaura en
+      una base aparte y las filas coinciden con la real.
+
+## Backups
+
+```sh
+openssl rand -base64 32 > ~/.backup-clave && chmod 600 ~/.backup-clave   # una vez
+./backup.sh                       # todos los gyms, a ~/backups/<gym>/diario|mensual
+./probar-restauracion.sh gym-a    # restaura el último en una base aparte y compara
+(crontab -l 2>/dev/null; echo "0 3 * * * $HOME/gym/front/despliegue/backup.sh >> $HOME/backups/backup.log 2>&1") | crontab -
+```
+
+**En la VPS, la clave también va a un gestor de contraseñas**: sin ella los backups
+no se abren. Y los backups tienen que salir de la VPS (rclone a Drive): hoy quedan en
+el mismo disco que la base.
+
+Restaurar de verdad (perder lo cargado después del backup), con el backend parado:
+
+```sh
+docker compose stop backend-gym-a
+gpg --batch --pinentry-mode loopback --passphrase-file ~/.backup-clave -d <archivo.gpg> \
+  | docker compose exec -T postgres-gym-a pg_restore -U postgres -d gimnasio --clean --if-exists
+docker compose start backend-gym-a
+```
 
 ## Pendiente
 
-Backups con cron (y probar restaurar), `alta-gym.sh`, nombre y logo por gimnasio
+`alta-gym.sh`, copia de backups fuera de la VPS, nombre y logo por gimnasio
 (hoy todos dicen "Athletics").
