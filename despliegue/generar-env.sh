@@ -2,7 +2,7 @@
 # Uso: ./generar-env.sh <gym> [origen-web]
 #   ./generar-env.sh gym-a https://gym-a.example.com
 # En la VM, donde se entra por el puerto 8443, el origen lleva el puerto:
-#   ./generar-env.sh gym-a https://gym-a.test:8443
+#   ./generar-env.sh gym-a https://gym-a.localhost:8443
 # (sin el puerto exacto el backend rechaza los POST del navegador con 403 por CORS).
 # Crea gyms/<gym>/postgres.env y backend.env con contraseñas al azar.
 # Cada gimnasio tiene las suyas: si dos comparten JWT_SECRET, una sesión de uno vale en el otro.

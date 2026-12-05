@@ -15,8 +15,8 @@ Se asume esta estructura; si no, poné `RUTA_API=<ruta al repo api>` en un `.env
 
 ```sh
 cd ~/gym/front/despliegue
-./generar-env.sh gym-a https://gym-a.test   # anotá la contraseña del admin que imprime
-./generar-env.sh gym-b https://gym-b.test
+./generar-env.sh gym-a https://gym-a.localhost:8443   # anotá la contraseña del admin que imprime
+./generar-env.sh gym-b https://gym-b.localhost:8443
 docker compose up -d --build
 docker compose ps                            # los 4 tienen que quedar "running"/"healthy"
 docker compose logs -f backend-gym-a         # Flyway V1..V13 y "Started"

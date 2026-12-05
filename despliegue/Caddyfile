@@ -1,5 +1,5 @@
 {
-	# shortcut: certificados de la CA propia de Caddy, porque los .test no existen en internet.
+	# shortcut: certificados de la CA propia de Caddy, porque los .localhost no existen en internet.
 	# En la VPS con dominios reales se borra esta línea y Caddy usa Let's Encrypt solo.
 	local_certs
 }
@@ -31,10 +31,10 @@
 	}
 }
 
-gym-a.test {
+gym-a.localhost {
 	import gimnasio backend-gym-a
 }
 
-gym-b.test {
+gym-b.localhost {
 	import gimnasio backend-gym-b
 }
