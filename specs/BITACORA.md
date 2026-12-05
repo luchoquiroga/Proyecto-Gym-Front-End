@@ -1,3 +1,11 @@
+
+- **2026-11-25** — **Cerrado todo lo que estaba "en manos de otros".** El
+  dueño confirmó que ya hizo: las variables de Render, el cron a `/ping`, el
+  merge y deploy de los commits del backend del 23/11 (`6abc301` y
+  `eb794e9`), el borrado de los datos de demo de producción y los dos
+  pendientes "antes de subirlo posta". No se verificó desde acá, y cómo se
+  resolvió cada uno no quedó anotado. El SQL de borrado y la descripción de la
+  demo siguen en el `git log` de este archivo (commit `a75ebf7`).
 # Bitácora de la web
 
 Dónde va el trabajo del front, para retomar entre sesiones sin releer todo el
@@ -65,9 +73,10 @@ y son los que más deuda sacan.
 
 **Para retomar, en este orden:**
 
-1. **Commit inicial de `Gym-Escritorio`** (lo decide el dueño) y crear su
-   remoto. Lo que falta del escritorio (firma de código y auto-update) está
-   en el `AGENTS.md` de ese repo.
+1. **Remoto de `Gym-Escritorio`**: al 25/11 el repo
+   (`Gym-Escritorio-athletics`) ya tiene commits; falta confirmar si tiene
+   remoto. La firma y el auto-update quedan absorbidos por el "Por hacer" de
+   abajo (PWA).
 2. **Sin probar en pantalla** (de la revisión del 25/09): la pantalla de
    arranque con el backend apagado y el cobro incierto.
 3. **8.1, lo que falta en la URL publicada** (lo prueba el dueño): login del
@@ -76,58 +85,87 @@ y son los que más deuda sacan.
    cerrar y reabrir Safari): es el caso por el que existe el proxy. La parte de
    staff ya se probó (historial del 26/09).
 
-**En manos de otros:**
+**En manos de otros — todo hecho (confirmado por el dueño el 2026-11-25):**
+las variables de Render (`CORS_ALLOWED_ORIGINS` y `REFRESH_COOKIE_SAMESITE`),
+el cron a `/ping`, el merge y deploy del corte inmediato de sesiones del
+backend, el borrado de los datos de demo de producción, y lo pendiente "antes
+de subirlo posta" (rate limit del login detrás de Vercel y el plan Hobby).
+Detalle en el historial del 2026-11-25.
 
-- **Variables de Render que faltan cargar** (el 26/09 todavía no estaban):
-  `CORS_ALLOWED_ORIGINS=http://localhost:5173,https://gimnasioathletics.vercel.app`
-  y `REFRESH_COOKIE_SAMESITE=Lax`. El login desde la web anda igual sin el
-  CORS (ver historial del 26/09), pero sin él depende de una detección
-  automática de Spring. `RATE_LIMIT_TRUSTED_PROXIES` queda en `1`: pasarlo a
-  2 no se probó, pero lo esperable es que no cambie nada (backend,
-  `DESPLIEGUE.md` §7).
-- **Antes de subirlo "posta"** (decisión del dueño el 26/09: se ve cuando
-  toque, no para el MVP):
-  - el rate limit del login por la web agrupa por IP de Vercel y no por
-    cliente (ver historial del 26/09);
-  - el plan Hobby de Vercel es para uso no comercial: sirve para probar pero
-    no para que el gimnasio opere con él. Si se cambia de proveedor,
-    `vercel.json` se reemplaza por su equivalente de rewrite.
-- **Cold start**: decidido el 25/09, cron externo a `/ping` cada ~10 minutos,
-  directo a Render (no a la web). Lo arma el dueño. `/ping` no toca la base:
-  con Supabase da igual, porque la base no se duerme y el pool usa los
-  defaults de Hikari (conexiones abiertas) desde el 05/10.
-- **Push**: lo hace el dueño.
+**Por hacer: VPS y escritorio (charlado el 2026-11-25, en espera).** Arranca
+cuando el dueño consiga una VPS (una barata para probar al menos 2 meses).
+Orden previsto:
 
-**Datos de demo en PRODUCCIÓN (cargados el 2026-10-26, para la demo del 27/10):**
-
-- El 26/10 el dueño **vació socios y pagos** de producción desde el editor SQL
-  de Supabase (el `TRUNCATE` de abajo). Se fueron también los 4 socios que
-  había, con su acuerdo. **Usuarios y
-  planes no se tocaron**: verificado después por el API (las 4 cuentas de staff y los dos planes).
-- Después se recargó la demo por el API, con la cuenta `admin` desde la web
-  publicada: **toda la base es demo**. 24 socios con documento
-  `DEMO0001`…`DEMO0024` (ids 1 a 24) y 114 cobros retroactivos de mayo a
-  octubre, 2 de ellos anulados.
-- Quedaron 17 ACTIVO (dos vencen el 27 y 28/10), 5 INACTIVO (cuatro dejaron
-  de venir y un pase diario vencido) y 2 MOROSO. Un cobro no deja moroso a
-  nadie (solo activa si vence después de hoy), así que los dos morosos
-  (`DEMO0023` y `DEMO0024`) se armaron con un mensual que venció el 24 y el
-  23/10, un pase diario de hoy que los activó, y la **anulación** de ese pase
-  ("Cobro cargado por error"): el recálculo los dejó MOROSO. Pasan solos a
-  INACTIVO a los 5 días del vencimiento (28 y 29/10).
-- **Hay que borrarlos antes de que el gimnasio opere**, con el mismo SQL que
-  ya se probó (no hay endpoint; editor SQL de Supabase, como `postgres`). No
-  borra `usuarios` ni `planes`: un `TRUNCATE` solo arrastra las tablas que
-  apuntan a las que se vacían, y acá ni siquiera lleva `CASCADE`, así que si
-  aparece otra tabla que dependa de `clientes` falla en vez de borrarla en
-  silencio:
-
-  ```sql
-  BEGIN;
-  TRUNCATE clientes, pagos, cliente_refresh_tokens RESTART IDENTITY;
-  -- usuarios y planes tienen que dar lo mismo que antes; clientes y pagos, 0
-  COMMIT;
-  ```
+1. **VPS + dominio propio.** Docker Compose con Caddy (sirve la web, HTTPS
+   automático y reenvía `/api`), el backend y Postgres sin exponer a internet.
+   Firewall con solo 80/443/SSH y actualizaciones de seguridad automáticas.
+   Variante a decidir: dejar la base en Supabase y llevar solo front y back.
+   **Reabre la decisión del proxy de Vercel**: con front y back en el mismo
+   dominio, la cookie de refresh es propia sin proxy, y el rate limit ve la
+   IP real. Falta saber qué lo motiva (costo, cold start, uso comercial o
+   todo en un lugar).
+   **La imagen del backend la arma GitHub Actions, no la VPS** (decidido el
+   2026-12-05): un workflow en el repo `api` que, en cada push a `master`,
+   construye la imagen con el `Dockerfile` y la sube a GHCR (`ghcr.io`). La
+   VPS solo hace `docker compose pull && docker compose up -d`. Motivo:
+   compilar con Maven en una VPS de 1 vCPU / 2 GB tarda minutos y puede
+   quedarse sin memoria. En `despliegue/docker-compose.yml` el `build:` pasa a
+   `image: ghcr.io/<usuario>/<repo>:<tag>`. Si el paquete de GHCR es privado,
+   la VPS hace `docker login ghcr.io` con un token de solo lectura
+   (`read:packages`). Para la prueba en la VM (4 GB) no hace falta: ahí se
+   compila en la máquina.
+   **Prueba en VM (2026-12-05, rama `prueba/despliegue-vps` en los dos
+   repos, carpeta `despliegue/`):** VirtualBox, Ubuntu Server 26.04, 2 vCPU,
+   4 GB, 30 GB. Dos gimnasios, cada uno con backend + Postgres propios y su
+   red. Resultados:
+   - los dos migran V1..V13 solos contra su base y arrancan en ~70 s;
+   - aislamiento OK: token de gym-a en gym-b → 401, contraseña de gym-a en
+     el login de gym-b → 401 (cada uno con su `JWT_SECRET` y sus usuarios);
+   - RAM en reposo: backend ~265 MB, Postgres ~50 MB (~320 MB por gym); el
+     sistema entero usa 1,2 GB con dos gyms. Disco: 5,8 GB usados de 30 GB,
+     incluida la compilación de Maven;
+   - en reposo, 2 GB alcanzan para 2–3 gyms y 8 GB para unos 10; falta
+     medir con uso real.
+   - Caddy con HTTPS (`local_certs`, dominios `gym-a.localhost` y
+     `gym-b.localhost` entrando por el puerto 8443) sirve la web y reenvía
+     `/api`. Probado en el navegador: login, refresh por cookie (200), sin
+     errores de CORS ni de CSP, los dos gyms a la vez. **Trampa:** sin
+     `X-Forwarded-*` el backend ve `http`, así que `CORS_ALLOWED_ORIGINS`
+     tiene que llevar el origen exacto, con el puerto si lo hay.
+   - `despliegue/backup.sh` (pg_dump por gym, verificado y cifrado con gpg, 7
+     diarios + 12 mensuales) y `probar-restauracion.sh`: restaurado en una
+     base aparte, filas iguales a la real. Los backups todavía quedan en el
+     mismo disco: falta la copia a Drive (paso 2).
+   - cron diario a las 3 (`crontab` del usuario `server`) probado: corrió
+     solo y dejó los dos backups. **La zona horaria de la VM se pasó a
+     `America/Argentina/Buenos_Aires`** (venía en UTC): en la VPS, lo mismo.
+   **Para retomar (pausado el 2026-12-05):** la VM `ubuntu server` queda
+   apagada, con todo adentro (`~/gym`, backups, `.env` de prueba); se prende
+   y `docker compose up -d` en `~/gym/front/despliegue`. Falta:
+   `alta-gym.sh` (tercer gym con un comando), nombre y logo por gimnasio
+   (`marca.ts`, `index.html`, logo), copia de backups a Drive (en la VPS).
+   **Windows del dueño quedó con la seguridad basada en virtualización
+   apagada** para que VirtualBox use VT-x. Al cerrar la prueba:
+   `C:\Users\lucia\restaurar-seguridad-windows.cmd` como administrador y
+   reiniciar (puede pedir rehacer el PIN de Windows Hello).
+2. **Backups a Google Drive.** Reusar `backup-base.yml` del backend (pg_dump,
+   verificación, cifrado con gpg) pero corriendo con cron **en la VPS**, no
+   en Actions, para no abrir Postgres. Subida con `rclone` autorizado con la
+   cuenta del dueño (una cuenta de servicio no usa su espacio), limitado a una
+   carpeta. Retención con `rclone delete --min-age`. Aviso si falla (ping a
+   Healthchecks.io), porque se pierde el mail de GitHub. Probar la
+   restauración. Opcional antes de la VPS: sumar el paso de Drive al workflow
+   actual.
+3. **El escritorio pasa a ser una PWA** (manifest + íconos en este repo)
+   y reemplaza al shell de Tauri: sin instalador, sin firma, se actualiza con
+   cada deploy. Va **después del dominio**, porque la PWA queda atada a la
+   URL. Si se quiere instalador firmado, se publica esa PWA en la Microsoft
+   Store con PWABuilder: la Store firma gratis y la cuenta individual es
+   gratis desde 09/2025. Azure Artifact Signing **no** está disponible para
+   personas en Argentina (solo EE.UU. y Canadá, a 11/2026). Pasar a Electron,
+   Rust nativo o .NET no resuelve ni firma ni auto-update.
+4. Más adelante: monitoreo de caída, Sentry en el front y CI con lint, test y
+   build en cada PR.
 
 **Siguen abiertos de antes:**
 
@@ -175,6 +213,25 @@ y son los que más deuda sacan.
   No hay endpoint para recuperarlo.
 
 ## Historial
+
+- **2026-12-03** — **Cambio de contraseña del socio y reset de acceso
+  (rama `feat/cambio-contrasena-y-reset-acceso-socio`).** Acompaña la auditoría
+  de seguridad del backend (`feat/auditoria-seguridad-diciembre`, V13).
+  - El portal del socio tiene **"Cambiar contraseña"**: reutiliza
+    `CambiarContrasena` de `features/cuenta` con `portal="socio"` (otro endpoint,
+    vuelve a `/socio/login` con aviso y el email precargado). `LoginSocioPage`
+    ahora muestra ese aviso.
+  - La lista de socios tiene **"Resetear acceso"** (ADMIN y GERENCIA): confirma
+    con `ConfirmarResetAcceso` y muestra el código nuevo con
+    `AvisoCodigoActivacion` (título "Acceso reseteado", sin la nota de
+    "inactivo hasta su primer pago").
+  - Las contraseñas nuevas se validan en **bytes UTF-8** (`src/lib/contrasena.ts`,
+    una sola regla para los tres schemas), igual que el backend: una `ñ` ocupa 2.
+  - `CONTRATO-API.md`: las dos rutas, el corte inmediato de sesiones del socio, el
+    límite en bytes y la lista blanca de `sort` del backend.
+  - Tests: 48 → 55. No se probó en pantalla contra el backend real.
+  - El trabajo nuevo va en ramas por feature con nombre descriptivo, ya no en
+    `RamaLuciano`.
 
 - **2026-11-23** — **Corte inmediato de sesiones de staff (backend `6abc301` y
   `eb794e9`, en `RamaLuciano`, sin mergear).** La baja, el reset y el cambio de
