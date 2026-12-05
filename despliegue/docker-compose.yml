@@ -1,0 +1,69 @@
+# Prueba de despliegue en una VPS: un backend y un Postgres por gimnasio.
+# Todos los backends usan la misma imagen; lo que cambia es su archivo .env.
+# Cada gimnasio tiene su propia red: el backend de gym-a no ve el Postgres de gym-b.
+# Los .env se crean con ./generar-env.sh <gym> (ver README.md).
+name: gimnasios
+
+x-logs: &logs
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" } # sin esto los logs llenan el disco
+
+x-backend: &backend
+  image: gym-api:prueba
+  build: ${RUTA_API:-../../api} # el repo del backend, con su Dockerfile
+  restart: unless-stopped
+  mem_limit: 768m
+  environment:
+    JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+  logging: *logs
+
+x-postgres: &postgres
+  image: postgres:17-alpine
+  restart: unless-stopped
+  mem_limit: 256m
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U postgres -d gimnasio"]
+    interval: 5s
+    retries: 12
+  logging: *logs
+
+services:
+  postgres-gym-a:
+    <<: *postgres
+    env_file: gyms/gym-a/postgres.env
+    volumes:
+      - datos-gym-a:/var/lib/postgresql/data
+      - ./postgres/01-usuarios.sh:/docker-entrypoint-initdb.d/01-usuarios.sh:ro
+    networks: [gym-a]
+
+  backend-gym-a:
+    <<: *backend
+    env_file: gyms/gym-a/backend.env
+    depends_on:
+      postgres-gym-a: { condition: service_healthy }
+    ports: ["127.0.0.1:8081:8080"] # para probar sin Caddy; después se saca
+    networks: [gym-a]
+
+  postgres-gym-b:
+    <<: *postgres
+    env_file: gyms/gym-b/postgres.env
+    volumes:
+      - datos-gym-b:/var/lib/postgresql/data
+      - ./postgres/01-usuarios.sh:/docker-entrypoint-initdb.d/01-usuarios.sh:ro
+    networks: [gym-b]
+
+  backend-gym-b:
+    <<: *backend
+    env_file: gyms/gym-b/backend.env
+    depends_on:
+      postgres-gym-b: { condition: service_healthy }
+    ports: ["127.0.0.1:8082:8080"]
+    networks: [gym-b]
+
+volumes:
+  datos-gym-a:
+  datos-gym-b:
+
+networks:
+  gym-a:
+  gym-b:

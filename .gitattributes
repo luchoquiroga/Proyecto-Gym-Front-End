@@ -1,0 +1,2 @@
+# Los scripts corren en Linux: con CRLF de Windows, sh falla.
+*.sh text eol=lf
